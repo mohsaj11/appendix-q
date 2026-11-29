@@ -14,7 +14,7 @@ export function Dashboard({ month, setMonth, contractors, projects, get, works, 
   onOpen: (cell: Cell) => void
   onExport: () => void
 }) {
-  const months = window3(month).reverse() // newest first
+  const months = window3(month) // oldest at top, newest at bottom
 
   return (
     <div className="dashboard">

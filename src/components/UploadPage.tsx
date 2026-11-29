@@ -91,7 +91,12 @@ export function UploadPage({ staged, setStaged, uploaded, uploading, onUpload, o
                   <tbody>
                     {flagged.map((s) => (
                       <tr key={s.id}>
-                        <td className="file-cell">{s.fileName}</td>
+                        <td className="file-cell">
+                          <span className="file-with-x">
+                            <button className="remove-x" title="Remove this file" aria-label={`Remove ${s.fileName}`} onClick={() => onRemove(s.id)}>✕</button>
+                            <span>{s.fileName}</span>
+                          </span>
+                        </td>
                         <td className="warning">{s.warnings.join('; ')}</td>
                         <td><input aria-label="Project" value={s.project} onChange={(e) => onChange(s.id, { project: e.target.value })} /></td>
                         <td><input aria-label="Contractor" value={s.contractor} onChange={(e) => onChange(s.id, { contractor: e.target.value })} /></td>
@@ -117,10 +122,10 @@ export function UploadPage({ staged, setStaged, uploaded, uploading, onUpload, o
             <ul className="file-list">
               {uploaded.slice().sort((a, b) => b.month.localeCompare(a.month) || a.fileName.localeCompare(b.fileName)).map((s) => (
                 <li key={s.id}>
+                  <button className="remove-x" title="Remove this file" aria-label={`Remove ${s.fileName}`} onClick={() => onRemove(s.id)}>✕</button>
                   <span aria-hidden>📄</span>
                   <span className="name">{s.fileName}</span>
                   <span className="muted small">{[s.project, s.contractor, s.month && longMonth(s.month)].filter(Boolean).join(' · ')}</span>
-                  <button className="icon" aria-label={`Remove ${s.fileName}`} onClick={() => onRemove(s.id)}>✕</button>
                 </li>
               ))}
             </ul>

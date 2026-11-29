@@ -1,3 +1,4 @@
+import { tickedRows } from './checkboxes'
 import { parseCoverSheet } from './parseCoverSheet'
 import type { Grid } from './parseCoverSheet'
 import type { Submission } from './types'
@@ -30,7 +31,8 @@ export async function readWorkbook(file: File): Promise<Submission> {
   const { default: readExcelFile } = await import('read-excel-file/browser')
   const sheets = await readExcelFile(file)
   const cover = sheets.find((s) => /cover\s*sheet/i.test(s.sheet)) ?? sheets[1] ?? sheets[0]
-  const parsed = parseCoverSheet(cover.data as Grid, file.name)
+  const ticked = tickedRows(new Uint8Array(await file.arrayBuffer()), cover.sheet)
+  const parsed = parseCoverSheet(cover.data as Grid, file.name, ticked)
   if (!/cover\s*sheet/i.test(cover.sheet)) parsed.warnings.push(`No "Cover Sheet" tab; read "${cover.sheet}" instead`)
   return { ...parsed, id: crypto.randomUUID(), importedAt: new Date().toISOString() }
 }

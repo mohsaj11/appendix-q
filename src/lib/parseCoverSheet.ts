@@ -70,7 +70,8 @@ function isMark(v: Cell): boolean {
   return !['no', 'n', 'false', '0', '-', 'n/a', 'na'].includes(n)
 }
 
-function rowMarked(grid: Grid, h: Hit): boolean {
+function rowMarked(grid: Grid, h: Hit, ticked?: Set<number>): boolean {
+  if (ticked?.has(h.r)) return true
   const row = grid[h.r] ?? []
   for (let c = h.c + 1; c < row.length; c++) if (isMark(row[c])) return true
   return false
@@ -100,17 +101,14 @@ const squash = (s: string) => s.replace(/\s*-\s*/g, '-')
 
 /**
  * Work out which option was chosen under a header like "Outcome for Acceptance ...".
- * Supports: the drop-down beside the header holding the option text, a mark (X, ✓, Yes) beside
- * an option row, and the template's unused options being deleted so only the chosen one remains.
+ * Supports: a ticked Excel checkbox on an option's row (the template's normal way, see checkboxes.ts),
+ * the drop-down beside the header holding the option text, a mark (X, ✓, Yes) beside an option row,
+ * and the template's unused options being deleted so only the chosen one remains.
  */
-function chooseOptions<T extends { match: string }>(grid: Grid, header: string, options: T[], multi: boolean): T[] {
+function chooseOptions<T extends { match: string }>(grid: Grid, header: string, options: T[], multi: boolean, ticked?: Set<number>): T[] {
   const h = find(grid, header)
   if (!h) return []
   const picked = new Set<T>()
-
-  const beside = (grid[h.r] ?? []).slice(h.c + 1).map(norm).filter(Boolean)
-  for (const b of beside) for (const o of options) if (squash(b).startsWith(squash(o.match))) picked.add(o)
-  if (picked.size && !multi) return [...picked]
 
   const rows: { o: T; hit: Hit }[] = []
   for (const o of options) {
@@ -119,6 +117,14 @@ function chooseOptions<T extends { match: string }>(grid: Grid, header: string, 
       if (c >= 0) { rows.push({ o, hit: { r, c } }); break }
     }
   }
+  // Ticked checkboxes are the most direct evidence, so they win over the drop-down text.
+  for (const { o, hit } of rows) if (ticked?.has(hit.r)) picked.add(o)
+  if (picked.size) return [...picked]
+
+  const beside = (grid[h.r] ?? []).slice(h.c + 1).map(norm).filter(Boolean)
+  for (const b of beside) for (const o of options) if (squash(b).startsWith(squash(o.match))) picked.add(o)
+  if (picked.size && !multi) return [...picked]
+
   for (const { o, hit } of rows) if (rowMarked(grid, hit)) picked.add(o)
   if (!picked.size && rows.length === 1 && options.length > 1 && !multi) picked.add(rows[0].o)
   return [...picked]
@@ -176,7 +182,7 @@ function keyPoints(grid: Grid): string[] {
 }
 
 /** Read the fields the summary needs from a Cover Sheet grid. */
-export function parseCoverSheet(grid: Grid, fileName: string): Omit<Submission, 'id' | 'importedAt'> {
+export function parseCoverSheet(grid: Grid, fileName: string, ticked?: Set<number>): Omit<Submission, 'id' | 'importedAt'> {
   const warnings: string[] = []
   const title = text(grid.flat().find((v) => /programme/i.test(text(v)) && !/criteria/i.test(text(v))) ?? '')
 
@@ -198,13 +204,13 @@ export function parseCoverSheet(grid: Grid, fileName: string): Omit<Submission, 
     monthFromName(fileName)
   if (!month) warnings.push('Month not found (no Submission Date or month in the file name)')
 
-  const acc = chooseOptions(grid, 'outcome for acceptance', ACCEPTANCE_OPTIONS, false)
+  const acc = chooseOptions(grid, 'outcome for acceptance', ACCEPTANCE_OPTIONS, false, ticked)
   if (acc.length > 1) warnings.push('More than one acceptance outcome ticked')
   const outcome = acc[0]
   if (!outcome) warnings.push('No acceptance outcome selected')
 
-  const assurance = chooseOptions(grid, 'outcome for review & assurance', ASSURANCE_OPTIONS, false)[0]
-  const nec4 = chooseOptions(grid, 'reason(s) for not accepting', NEC4_REASONS, true).map((r) => r.label)
+  const assurance = chooseOptions(grid, 'outcome for review & assurance', ASSURANCE_OPTIONS, false, ticked)[0]
+  const nec4 = chooseOptions(grid, 'reason(s) for not accepting', NEC4_REASONS, true, ticked).map((r) => r.label)
 
   let reasonsGiven = ''
   const rg = find(grid, 'not accepted - reasons given')

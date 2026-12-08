@@ -1,7 +1,7 @@
 import { readSheet } from 'read-excel-file/node'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { monthFromName, parseCoverSheet, reasonSummary } from './parseCoverSheet'
+import { monthFromName, parseCoverSheet, programmeMonth, reasonSummary } from './parseCoverSheet'
 import type { Grid } from './parseCoverSheet'
 
 const fixture = async (name: string) =>
@@ -13,7 +13,7 @@ describe('parseCoverSheet', () => {
     expect(s).toMatchObject({
       contractor: 'Contractor A',
       project: 'Project Alpha',
-      month: '2026-11',
+      month: '2026-10', // Submission Date 04/11/2026 is the October programme
       status: 'accepted',
       outcome: 'Accepted – Address Comments',
       assuranceOutcome: 'Assured and submitted for Integration – Address Comments',
@@ -53,4 +53,23 @@ describe('monthFromName', () => {
     ['Alpha 202609.xlsx', '2026-09'],
     ['Alpha.xlsx', null],
   ])('%s -> %s', (name, month) => expect(monthFromName(name)).toBe(month))
+})
+
+describe('programmeMonth', () => {
+  it.each([
+    ['05/11/2026', '2026-10'],
+    ['28/11/2026', '2026-11'],
+    ['02/10/2026', '2026-09'],
+    ['15/11/2026', '2026-10'],
+    ['16/11/2026', '2026-11'],
+    ['03/01/2027', '2026-12'],
+    ['2026-11-05', '2026-10'],
+    ['Nov 2026', '2026-11'],
+  ])('%s -> %s', (date, month) => expect(programmeMonth(date)).toBe(month))
+
+  it('handles real date cells and Excel serial numbers', () => {
+    expect(programmeMonth(new Date(Date.UTC(2026, 10, 5)))).toBe('2026-10')
+    expect(programmeMonth(new Date(Date.UTC(2026, 10, 28)))).toBe('2026-11')
+    expect(programmeMonth(46331)).toBe('2026-10') // 5 Nov 2026
+  })
 })

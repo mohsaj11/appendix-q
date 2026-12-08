@@ -130,22 +130,52 @@ function chooseOptions<T extends { match: string }>(grid: Grid, header: string, 
   return [...picked]
 }
 
-function toMonth(v: Cell): string | null {
-  if (v instanceof Date && !isNaN(v.getTime())) return isoDate(v).slice(0, 7)
+/** Read a date cell as year, month and (when known) day. */
+function toDateParts(v: Cell): { y: number; m: number; d: number | null } | null {
+  const fromIso = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number)
+    return { y, m, d }
+  }
+  if (v instanceof Date && !isNaN(v.getTime())) return fromIso(isoDate(v))
   if (typeof v === 'number' && v > 30000 && v < 80000) {
-    return isoDate(new Date(Date.UTC(1899, 11, 30) + v * 86400000)).slice(0, 7)
+    return fromIso(isoDate(new Date(Date.UTC(1899, 11, 30) + v * 86400000)))
   }
   const s = text(v)
   if (!s) return null
-  let m = s.match(/(\d{4})-(\d{1,2})(?:-\d{1,2})?/)
-  if (m) return `${m[1]}-${m[2].padStart(2, '0')}`
+  let m = s.match(/(\d{4})-(\d{1,2})(?:-(\d{1,2}))?/)
+  if (m) return { y: Number(m[1]), m: Number(m[2]), d: m[3] ? Number(m[3]) : null }
   m = s.match(/(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/) // UK style dd/mm/yyyy
   if (m) {
-    const y = m[3].length === 2 ? `20${m[3]}` : m[3]
+    const y = Number(m[3].length === 2 ? `20${m[3]}` : m[3])
     const mo = Number(m[2])
-    if (mo >= 1 && mo <= 12) return `${y}-${String(mo).padStart(2, '0')}`
+    if (mo >= 1 && mo <= 12) return { y, m: mo, d: Number(m[1]) }
   }
-  return monthFromName(s)
+  const named = monthFromName(s)
+  if (!named) return null
+  const [y, mo] = named.split('-').map(Number)
+  return { y, m: mo, d: null }
+}
+
+const ym = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`
+
+function toMonth(v: Cell): string | null {
+  const p = toDateParts(v)
+  return p ? ym(p.y, p.m) : null
+}
+
+/** Last day of the month that still counts as the previous month's programme. */
+export const SUBMISSION_CUTOFF_DAY = 15
+
+/**
+ * The programme month a Submission Date belongs to. Contractors submit around month end, so a
+ * date on the 1st-15th is for the previous month (5 Nov -> Oct) and the 16th onwards is for the
+ * same month (28 Nov -> Nov). A date with no day (e.g. "Nov 2026") is taken as that month.
+ */
+export function programmeMonth(v: Cell): string | null {
+  const p = toDateParts(v)
+  if (!p) return null
+  if (p.d !== null && p.d <= SUBMISSION_CUTOFF_DAY) return p.m === 1 ? ym(p.y - 1, 12) : ym(p.y, p.m - 1)
+  return ym(p.y, p.m)
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -198,7 +228,7 @@ export function parseCoverSheet(grid: Grid, fileName: string, ticked?: Set<numbe
 
   const submissionDateCell = field(grid, 'submission date')
   const month =
-    toMonth(submissionDateCell) ??
+    programmeMonth(submissionDateCell) ??
     toMonth(field(grid, 'date for acceptance checks')) ??
     toMonth(field(grid, 'date for assurance')) ??
     monthFromName(fileName)

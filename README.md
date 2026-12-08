@@ -29,7 +29,7 @@ Only the **Cover Sheet** tab, matched by its labels rather than fixed cells:
 | --- | --- |
 | Contractor | `Enterprise Partner Name:` (falls back to the title, e.g. "… Programme - OTW") |
 | Project | `Package Name:` (falls back to the title) |
-| Month | `Submission Date:` (1st–15th counts as the previous month's programme, 16th onwards as that month's), then the acceptance/assurance check dates, then a month in the file name (e.g. `Nov-26`, `2026-11`) |
+| Month | `Submission Date:` (1st–11th counts as the previous month's programme, 12th onwards as that month's), then the acceptance/assurance check dates, then a month in the file name (e.g. `Nov-26`, `2026-11`) |
 | Accepted / not accepted | `Outcome for Acceptance / Non-acceptance Checks`: the drop-down beside it, or a mark (X, ✓, Yes) beside one of the three options |
 | Reason | Text after `Not Accepted - reasons given:`, ticked NEC4 clause 31.3 reasons, and the numbered key points under `Comments` |
 

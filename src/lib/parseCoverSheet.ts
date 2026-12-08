@@ -164,11 +164,11 @@ function toMonth(v: Cell): string | null {
 }
 
 /** Last day of the month that still counts as the previous month's programme. */
-export const SUBMISSION_CUTOFF_DAY = 15
+export const SUBMISSION_CUTOFF_DAY = 11
 
 /**
  * The programme month a Submission Date belongs to. Contractors submit around month end, so a
- * date on the 1st-15th is for the previous month (5 Nov -> Oct) and the 16th onwards is for the
+ * date on the 1st-11th is for the previous month (5 Nov -> Oct) and the 12th onwards is for the
  * same month (28 Nov -> Nov). A date with no day (e.g. "Nov 2026") is taken as that month.
  */
 export function programmeMonth(v: Cell): string | null {

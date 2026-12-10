@@ -66,6 +66,12 @@ describe('programmeMonth', () => {
     ['03/01/2027', '2026-12'],
     ['2026-11-05', '2026-10'],
     ['Nov 2026', '2026-11'],
+    ['5th November 2026', '2026-10'],
+    ['05 Nov 2026', '2026-10'],
+    ['5-Nov-26', '2026-10'],
+    ['November 5, 2026', '2026-10'],
+    ['28th Nov 26', '2026-11'],
+    ['12 November 2026', '2026-11'],
   ])('%s -> %s', (date, month) => expect(programmeMonth(date)).toBe(month))
 
   it('handles real date cells and Excel serial numbers', () => {

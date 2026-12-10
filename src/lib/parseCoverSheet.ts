@@ -150,6 +150,14 @@ function toDateParts(v: Cell): { y: number; m: number; d: number | null } | null
     const mo = Number(m[2])
     if (mo >= 1 && mo <= 12) return { y, m: mo, d: Number(m[1]) }
   }
+  // Written dates: "5th November 2026", "05 Nov 2026", "5-Nov-26", "November 5, 2026".
+  const mon = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?'
+  const yr = '(20\\d{2}|\\d{2})(?!\\d)'
+  const low = s.toLowerCase()
+  m = low.match(new RegExp(`(?<!\\d)(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+of)?[\\s\\-/.,]*${mon}[\\s\\-/.,']*${yr}`))
+  if (m) return { y: Number(m[3].length === 2 ? `20${m[3]}` : m[3]), m: MONTHS.indexOf(m[2]) + 1, d: Number(m[1]) }
+  m = low.match(new RegExp(`${mon}[\\s\\-/.]*(\\d{1,2})(?:st|nd|rd|th)?,?[\\s\\-/.]+${yr}`))
+  if (m) return { y: Number(m[3].length === 2 ? `20${m[3]}` : m[3]), m: MONTHS.indexOf(m[1]) + 1, d: Number(m[2]) }
   const named = monthFromName(s)
   if (!named) return null
   const [y, mo] = named.split('-').map(Number)

@@ -1,5 +1,5 @@
 import { tickedRows } from './checkboxes'
-import { parseCoverSheet } from './parseCoverSheet'
+import { parseCoverSheet, programmeMonth } from './parseCoverSheet'
 import type { Grid } from './parseCoverSheet'
 import type { Submission } from './types'
 
@@ -8,10 +8,34 @@ const KEY = 'appendix-q:submissions'
 export function load(): Submission[] {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? (JSON.parse(raw) as Submission[]) : []
+    return raw ? refreshMonths(JSON.parse(raw) as Submission[]) : []
   } catch {
     return []
   }
+}
+
+/**
+ * Re-work each saved file's month from its Submission Date with the current rule, so files saved
+ * under an older rule move to the right month. If two files then share a contractor, project and
+ * month, keep the one uploaded last.
+ */
+export function refreshMonths(list: Submission[]): Submission[] {
+  const fixed = list.map((s) => {
+    const m = s.submissionDate ? programmeMonth(s.submissionDate) : null
+    return m && m !== s.month ? { ...s, month: m } : s
+  })
+  const latest = new Map<string, Submission>()
+  const out: Submission[] = []
+  for (const s of fixed) {
+    if (!(s.contractor && s.project && s.month)) { out.push(s); continue }
+    const k = pairKey(s)
+    const prev = latest.get(k)
+    if (prev && prev.importedAt > s.importedAt) continue
+    if (prev) out.splice(out.indexOf(prev), 1)
+    latest.set(k, s)
+    out.push(s)
+  }
+  return out
 }
 
 export function save(list: Submission[]): void {

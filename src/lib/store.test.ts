@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addMonths, window3 } from './months'
-import { distinct, merge } from './store'
+import { distinct, merge, refreshMonths } from './store'
 import type { Submission } from './types'
 
 const sub = (p: Partial<Submission>): Submission => ({
@@ -20,6 +20,19 @@ describe('merge', () => {
   })
   it('keeps incomplete rows rather than collapsing them', () => {
     expect(merge([sub({ contractor: '' })], [sub({ contractor: '' })]).list).toHaveLength(2)
+  })
+})
+
+describe('refreshMonths', () => {
+  it('moves saved files to the month their Submission Date belongs to and drops older duplicates', () => {
+    const old = sub({ month: '2026-11', submissionDate: '2026-11-05', importedAt: '2026-12-01T10:00:00Z', status: 'not-accepted' })
+    const redo = sub({ month: '2026-10', submissionDate: '2026-11-05', importedAt: '2026-12-08T10:00:00Z' })
+    const late = sub({ project: 'P2', month: '2026-11', submissionDate: '28/11/2026' })
+    const noDate = sub({ project: 'P3', month: '2026-09' })
+    const out = refreshMonths([old, redo, late, noDate])
+    expect(out.map((s) => [s.project, s.month, s.status])).toEqual([
+      ['P1', '2026-10', 'accepted'], ['P2', '2026-11', 'accepted'], ['P3', '2026-09', 'accepted'],
+    ])
   })
 })
 

@@ -48,7 +48,8 @@ export function DetailModal({ cell, month, get, onClose }: {
                       <div key={s.id} className={`programme ${s.status}`}>
                         <h4 className="programme-head">
                           <span className={`tick ${s.status}`} aria-hidden>{STATUS_ICON[s.status]}</span>
-                          {s.deliverable || 'No code'}: {s.status === 'accepted' && s.outcome ? s.outcome : STATUS_LABEL[s.status]}
+                          <span className="head-text">{s.deliverable || 'No code'}: {s.status === 'accepted' && s.outcome ? s.outcome : STATUS_LABEL[s.status]}</span>
+                          <SourceInfo s={s} />
                         </h4>
                         <Summary s={s} />
                       </div>
@@ -63,7 +64,8 @@ export function DetailModal({ cell, month, get, onClose }: {
               <section key={m} className={`month-card ${status}`}>
                 <h3>
                   <span className={`tick ${status}`} aria-hidden>{STATUS_ICON[status]}</span>
-                  {longMonth(m)}{s?.deliverable ? ` (${s.deliverable})` : ''}: {status === 'accepted' && s?.outcome ? s.outcome : STATUS_LABEL[status]}
+                  <span className="head-text">{longMonth(m)}{s?.deliverable ? ` (${s.deliverable})` : ''}: {status === 'accepted' && s?.outcome ? s.outcome : STATUS_LABEL[status]}</span>
+                  {s && <SourceInfo s={s} />}
                 </h3>
                 {!s ? <p className="muted">No Appendix Q was uploaded for this month.</p> : <Summary s={s} />}
               </section>
@@ -75,7 +77,23 @@ export function DetailModal({ cell, month, get, onClose }: {
   )
 }
 
-/** Reasons, comments and source line for one Appendix Q. */
+/** Small ⓘ icon; hover (or tab to it) to see which file the summary came from. */
+function SourceInfo({ s }: { s: Submission }) {
+  const lines = [
+    `File: ${s.fileName}`,
+    s.contractReference && `Contract reference: ${s.contractReference}`,
+    s.submissionDate && `Submitted: ${s.submissionDate}`,
+    s.reviewedBy && `Reviewed by: ${s.reviewedBy}`,
+  ].filter(Boolean) as string[]
+  return (
+    <span className="info" tabIndex={0} aria-label={`Source. ${lines.join('. ')}`}>
+      <span aria-hidden>i</span>
+      <span className="info-tip" role="tooltip">{lines.map((l) => <span key={l}>{l}</span>)}</span>
+    </span>
+  )
+}
+
+/** Reasons and comments for one Appendix Q. */
 function Summary({ s }: { s: Submission }) {
   const given = splitReasons(s.reasonsGiven)
   return (
@@ -101,12 +119,7 @@ function Summary({ s }: { s: Submission }) {
           <ol className="reasons">{s.keyPoints.map((r, i) => <li key={i}>{r}</li>)}</ol>
         </>
       )}
-      <p className="source muted small">
-        From {s.fileName}
-        {s.contractReference && `, contract reference ${s.contractReference}`}
-        {s.submissionDate && `, submitted ${s.submissionDate}`}
-        {s.reviewedBy && `, reviewed by ${s.reviewedBy}`}
-      </p>
+
     </>
   )
 }

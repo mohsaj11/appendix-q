@@ -235,6 +235,11 @@ export function deliverableCode(v: Cell): string {
   return ''
 }
 
+/** "Norwich to Tilbury" is written as "NTT" on some files (e.g. "ATNC NTT - North"); use NTT throughout. */
+export function tidyProject(s: string): string {
+  return s.replace(/norwich\s*(?:to|-|–|—)\s*tilbury/gi, 'NTT').replace(/\s+/g, ' ').trim()
+}
+
 /** Read the fields the summary needs from a Cover Sheet grid. */
 export function parseCoverSheet(grid: Grid, fileName: string, ticked?: Set<number>): Omit<Submission, 'id' | 'importedAt'> {
   const warnings: string[] = []
@@ -247,6 +252,7 @@ export function parseCoverSheet(grid: Grid, fileName: string, ticked?: Set<numbe
   }
   let project = text(field(grid, 'package name'))
   if (!project && title) project = title.replace(/\s*programme\b.*$/i, '').trim()
+  project = tidyProject(project)
   if (!contractor) warnings.push('Contractor (Enterprise Partner Name) not found')
   if (!project) warnings.push('Project (Package Name) not found')
 

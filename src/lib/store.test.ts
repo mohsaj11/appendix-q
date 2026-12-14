@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addMonths, window3 } from './months'
-import { distinct, merge, refreshMonths, worstStatus } from './store'
+import { distinct, keyOf, merge, refreshMonths, worstStatus } from './store'
 import type { Submission } from './types'
 
 const sub = (p: Partial<Submission>): Submission => ({
@@ -20,6 +20,17 @@ describe('merge', () => {
   })
   it('keeps incomplete rows rather than collapsing them', () => {
     expect(merge([sub({ contractor: '' })], [sub({ contractor: '' })]).list).toHaveLength(2)
+  })
+})
+
+describe('project names', () => {
+  it('treats Norwich to Tilbury and NTT as the same, keeping North and South apart', () => {
+    expect(keyOf('ATNC Norwich to Tilbury - North')).toBe(keyOf('ATNC NTT (North)'))
+    expect(keyOf('ATNC NTT - North')).not.toBe(keyOf('ATNC NTT - South'))
+    expect(keyOf('ATNC NTT - North')).not.toBe(keyOf('AENC NTT - North'))
+  })
+  it('tidies saved project names to NTT on load', () => {
+    expect(refreshMonths([sub({ project: 'ATNC Norwich to Tilbury - South' })])[0].project).toBe('ATNC NTT - South')
   })
 })
 

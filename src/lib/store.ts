@@ -1,5 +1,5 @@
 import { slimWorkbook, tickedRows } from './checkboxes'
-import { parseCoverSheet, programmeMonth } from './parseCoverSheet'
+import { parseCoverSheet, programmeMonth, tidyProject } from './parseCoverSheet'
 import type { Grid } from './parseCoverSheet'
 import type { Submission } from './types'
 
@@ -22,7 +22,8 @@ export function load(): Submission[] {
 export function refreshMonths(list: Submission[]): Submission[] {
   const fixed = list.map((s) => {
     const m = s.submissionDate ? programmeMonth(s.submissionDate) : null
-    return m && m !== s.month ? { ...s, month: m } : s
+    const project = tidyProject(s.project)
+    return (m && m !== s.month) || project !== s.project ? { ...s, month: m ?? s.month, project } : s
   })
   const latest = new Map<string, Submission>()
   const out: Submission[] = []
@@ -47,7 +48,12 @@ export function save(list: Submission[]): void {
 }
 
 /** Case- and spacing-insensitive key so "OTW" and "otw " count as the same contractor. */
-export const keyOf = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
+/**
+ * Matching key for names: case, spacing and punctuation are ignored, so "OTW" and "otw ",
+ * or "ATNC NTT - North" and "ATNC NTT (North)", count as the same. "Norwich to Tilbury" = "NTT".
+ */
+export const keyOf = (s: string) =>
+  s.toLowerCase().replace(/norwich\s*(?:to|-|–|—)\s*tilbury/g, 'ntt').replace(/[^a-z0-9]+/g, ' ').trim()
 export const pairKey = (s: Pick<Submission, 'contractor' | 'project' | 'month' | 'deliverable'>) =>
   `${keyOf(s.contractor)}|${keyOf(s.project)}|${s.month}|${keyOf(s.deliverable ?? '')}`
 

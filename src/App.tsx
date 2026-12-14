@@ -34,7 +34,7 @@ export default function App() {
     const ok: Submission[] = []
     const failed: string[] = []
     for (const s of staged) {
-      try { ok.push(await readWorkbook(s.file)) } catch { failed.push(s.file.name) }
+      try { ok.push(await readWorkbook(s.file)) } catch (e) { console.error('Could not read', s.file.name, e); failed.push(s.file.name) }
     }
     const { list: next, replaced } = merge(list, ok)
     setList(next)

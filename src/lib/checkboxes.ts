@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync } from 'fflate'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 /**
  * Excel form-control tick boxes ("Check Box 1" etc.) are not cell values, so the normal sheet
@@ -64,6 +64,38 @@ function relsFor(read: (p: string) => string, part: string): Map<string, string>
     if (id && target) map.set(id, resolve(part, target))
   }
   return map
+}
+
+/**
+ * A small copy of the workbook holding only the Cover Sheet (other sheets emptied, pictures and
+ * other bulky parts left out), stored without compression. Some contractors' workbooks are very
+ * large (one had a 110 MB data sheet); reading those in full breaks the spreadsheet reader in the
+ * browser. Returns null if the workbook can't be slimmed, so the caller can read the original.
+ */
+export function slimWorkbook(xlsx: Uint8Array, pick: (names: string[]) => string | undefined): { bytes: Uint8Array; sheet: string } | null {
+  try {
+    const head = unzipSync(xlsx, { filter: (f) => f.name === 'xl/workbook.xml' || f.name === 'xl/_rels/workbook.xml.rels' })
+    const readHead = (p: string) => (head[p] ? strFromU8(head[p]) : '')
+    const wb = readHead('xl/workbook.xml')
+    const names = [...wb.matchAll(/<sheet\b([^>]*)\/?>/g)].map((m) => decode(m[1].match(/\bname="([^"]*)"/)?.[1] ?? ''))
+    const sheet = pick(names)
+    if (!sheet) return null
+    const keep = findSheet(readHead, sheet)
+    if (!keep) return null
+    const isSheet = (n: string) => /^xl\/(worksheets|chartsheets|dialogsheets|macrosheets)\/[^/]+\.xml$/.test(n)
+    const bulky = (n: string) => /^(xl\/(media|embeddings|printerSettings|externalLinks|pivotCache|pivotTables|queryTables|connections|persons|threadedComments)\/|customXml\/|docProps\/thumbnail|xl\/calcChain\.xml$|xl\/vbaProject)/.test(n)
+    const others: string[] = []
+    const files = unzipSync(xlsx, {
+      filter: (f) => {
+        if (isSheet(f.name) && f.name !== keep) { others.push(f.name); return false }
+        return !bulky(f.name)
+      },
+    })
+    for (const n of others) files[n] = strToU8('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>')
+    return { bytes: zipSync(files, { level: 0 }), sheet }
+  } catch {
+    return null
+  }
 }
 
 function findSheet(read: (p: string) => string, name: string): string | null {

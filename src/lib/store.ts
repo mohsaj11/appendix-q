@@ -1,4 +1,4 @@
-import { tickedRows } from './checkboxes'
+import { slimWorkbook, tickedRows } from './checkboxes'
 import { parseCoverSheet, programmeMonth } from './parseCoverSheet'
 import type { Grid } from './parseCoverSheet'
 import type { Submission } from './types'
@@ -59,9 +59,14 @@ export function worstStatus(list: Pick<Submission, 'status'>[]) {
 
 export async function readWorkbook(file: File): Promise<Submission> {
   const { default: readExcelFile } = await import('read-excel-file/browser')
-  const sheets = await readExcelFile(file)
-  const cover = sheets.find((s) => /cover\s*sheet/i.test(s.sheet)) ?? sheets[1] ?? sheets[0]
-  const ticked = tickedRows(new Uint8Array(await file.arrayBuffer()), cover.sheet)
+  const original = new Uint8Array(await file.arrayBuffer())
+  const pickCover = (names: string[]) => names.find((n) => /cover\s*sheet/i.test(n)) ?? names[1] ?? names[0]
+  // Read a slim copy holding just the Cover Sheet; very large workbooks fail to read in full.
+  const slim = slimWorkbook(original, pickCover)
+  const bytes = slim?.bytes ?? original
+  const sheets = await readExcelFile(new Blob([bytes as BlobPart]))
+  const cover = sheets.find((s) => s.sheet === slim?.sheet) ?? sheets.find((s) => /cover\s*sheet/i.test(s.sheet)) ?? sheets[1] ?? sheets[0]
+  const ticked = tickedRows(bytes, cover.sheet)
   const parsed = parseCoverSheet(cover.data as Grid, file.name, ticked)
   if (!/cover\s*sheet/i.test(cover.sheet)) parsed.warnings.push(`No "Cover Sheet" tab; read "${cover.sheet}" instead`)
   return { ...parsed, id: crypto.randomUUID(), importedAt: new Date().toISOString() }

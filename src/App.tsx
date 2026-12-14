@@ -42,7 +42,7 @@ export default function App() {
     setUploading(false)
     setMessage([
       `${ok.length} file${ok.length === 1 ? '' : 's'} uploaded.`,
-      replaced ? `${replaced} replaced an earlier upload for the same project, contractor and month.` : '',
+      replaced ? `${replaced} replaced an earlier upload for the same project, contractor, month and programme.` : '',
       failed.length ? `These could not be read as Appendix Q workbooks: ${failed.join(', ')}.` : '',
     ].filter(Boolean).join(' '))
   }
@@ -61,8 +61,13 @@ export default function App() {
     const head = ['Project', 'Contractor', ...months.flatMap((m) => [shortMonth(m), `${shortMonth(m)} reasons`])]
     const rows = projects.flatMap((p) => contractors.filter((c) => idx.works(c, p)).map((c) => [
       p, c, ...months.flatMap((m) => {
-        const s = idx.get(c, p, m)
-        return [STATUS_LABEL[s?.status ?? 'none'], s ? reasonSummary(s) : '']
+        const subs = idx.get(c, p, m)
+        if (subs.length <= 1) return [STATUS_LABEL[subs[0]?.status ?? 'none'], subs[0] ? reasonSummary(subs[0]) : '']
+        const tag = (s: Submission) => s.deliverable || 'No code'
+        return [
+          subs.map((s) => `${tag(s)}: ${STATUS_LABEL[s.status]}`).join('; '),
+          subs.map((s) => reasonSummary(s) && `${tag(s)}: ${reasonSummary(s)}`).filter(Boolean).join(' | '),
+        ]
       }),
     ]))
     download(`appendix-q-dashboard-${month}.csv`, [head, ...rows].map((r) => r.map(esc).join(',')).join('\r\n'), 'text/csv')

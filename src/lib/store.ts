@@ -48,8 +48,14 @@ export function save(list: Submission[]): void {
 
 /** Case- and spacing-insensitive key so "OTW" and "otw " count as the same contractor. */
 export const keyOf = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
-export const pairKey = (s: Pick<Submission, 'contractor' | 'project' | 'month'>) =>
-  `${keyOf(s.contractor)}|${keyOf(s.project)}|${s.month}`
+export const pairKey = (s: Pick<Submission, 'contractor' | 'project' | 'month' | 'deliverable'>) =>
+  `${keyOf(s.contractor)}|${keyOf(s.project)}|${s.month}|${keyOf(s.deliverable ?? '')}`
+
+/** Worst status first: one not-accepted programme makes the whole month not accepted. */
+const RANK = { 'not-accepted': 0, pending: 1, accepted: 2 } as const
+export function worstStatus(list: Pick<Submission, 'status'>[]) {
+  return list.length ? list.reduce((a, b) => (RANK[b.status] < RANK[a.status] ? b : a)).status : 'none'
+}
 
 export async function readWorkbook(file: File): Promise<Submission> {
   const { default: readExcelFile } = await import('read-excel-file/browser')
@@ -71,7 +77,10 @@ export function merge(existing: Submission[], incoming: Submission[]): { list: S
   const list = existing.slice()
   for (const s of incoming) {
     const k = pairKey(s)
-    const old = s.contractor && s.project && s.month ? byKey.get(k) : undefined
+    // Same contractor, project, month and programme code. A file saved before programme codes
+    // were read (no deliverable field at all) is replaced when the same file is uploaded again.
+    const old = (s.contractor && s.project && s.month ? byKey.get(k) : undefined) ??
+      list.find((e) => e.deliverable === undefined && e.fileName === s.fileName && keyOf(e.contractor) === keyOf(s.contractor) && keyOf(e.project) === keyOf(s.project))
     if (old) {
       list.splice(list.indexOf(old), 1)
       replaced++

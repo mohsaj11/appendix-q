@@ -3,13 +3,14 @@ import { STATUS_ICON, STATUS_LABEL, STATUS_SHORT } from '../lib/status'
 import type { CellStatus } from '../lib/status'
 import type { Cell } from '../lib/useIndex'
 import type { Submission } from '../lib/types'
+import { worstStatus } from '../lib/store'
 
 export function Dashboard({ month, setMonth, contractors, projects, get, works, onOpen, onExport }: {
   month: string
   setMonth: (m: string) => void
   contractors: string[]
   projects: string[]
-  get: (c: string, p: string, m: string) => Submission | undefined
+  get: (c: string, p: string, m: string) => Submission[]
   works: (c: string, p: string) => boolean
   onOpen: (cell: Cell) => void
   onExport: () => void
@@ -53,15 +54,33 @@ export function Dashboard({ month, setMonth, contractors, projects, get, works, 
                 <th scope="row">{p}</th>
                 {contractors.map((c) => {
                   if (!works(c, p)) return <td key={c} className="blank" />
-                  const latest = get(c, p, month)?.status ?? 'none'
+                  const latest = worstStatus(get(c, p, month))
                   return (
                     <td key={c}>
                       <button className={`box ${latest}`} onClick={() => onOpen({ contractor: c, project: p })} aria-label={`${p}, ${c}: details`}>
                         <ul className="checklist">
                           {months.map((m) => {
-                            const s: CellStatus = get(c, p, m)?.status ?? 'none'
+                            const subs = get(c, p, m)
+                            const s: CellStatus = worstStatus(subs)
+                            const cur = m === month ? ' current' : ''
+                            if (subs.length > 1) {
+                              // Several programmes this month (e.g. QB5 and QB6): one part each, side by side.
+                              return (
+                                <li key={m} className={`split ${s}${cur}`}>
+                                  <span className="m">{shortMonth(m)}</span>
+                                  <span className="parts">
+                                    {subs.map((x) => (
+                                      <span key={x.id} className={`part ${x.status}`} title={`${x.deliverable || 'No code'}: ${STATUS_LABEL[x.status]}`}>
+                                        <span className={`tick ${x.status}`} aria-hidden>{STATUS_ICON[x.status]}</span>
+                                        <span className="code">{x.deliverable || '?'}</span>
+                                      </span>
+                                    ))}
+                                  </span>
+                                </li>
+                              )
+                            }
                             return (
-                              <li key={m} className={`${s}${m === month ? ' current' : ''}`}>
+                              <li key={m} className={`${s}${cur}`}>
                                 <span className={`tick ${s}`} aria-hidden>{STATUS_ICON[s]}</span>
                                 <span className="m">{shortMonth(m)}</span>
                                 <span className="s">{STATUS_SHORT[s]}</span>

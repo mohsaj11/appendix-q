@@ -1,7 +1,7 @@
 import { readSheet } from 'read-excel-file/node'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { monthFromName, parseCoverSheet, programmeMonth, reasonSummary } from './parseCoverSheet'
+import { deliverableCode, monthFromName, parseCoverSheet, programmeMonth, reasonSummary } from './parseCoverSheet'
 import type { Grid } from './parseCoverSheet'
 
 const fixture = async (name: string) =>
@@ -78,5 +78,28 @@ describe('programmeMonth', () => {
     expect(programmeMonth(new Date(Date.UTC(2026, 10, 5)))).toBe('2026-10')
     expect(programmeMonth(new Date(Date.UTC(2026, 10, 28)))).toBe('2026-11')
     expect(programmeMonth(46331)).toBe('2026-10') // 5 Nov 2026
+  })
+})
+
+describe('deliverableCode', () => {
+  it.each([
+    ['QB5', 'QB5'],
+    ['HWOP QB6', 'QB6'],
+    ['HWOP-SGT3 programme', 'SGT3'],
+    ['SGT 4', 'SGT4'],
+    ['NEC4 ECC - SGT1', 'SGT1'],
+    ['sgt2', 'SGT2'],
+    ['', ''],
+    ['HWOP', ''],
+  ])('%s -> %s', (ref, code) => expect(deliverableCode(ref)).toBe(code))
+
+  it('reads the code from row 10 of the Cover Sheet', () => {
+    const grid: Grid = []
+    grid[7] = [null, 'Package Name: HWOP']
+    grid[8] = [null, 'Enterprise Partner Name: Hyosung']
+    grid[9] = [null, 'Contract Reference:', 'HWOP QB5']
+    const s = parseCoverSheet(grid, 'x.xlsx')
+    expect(s.deliverable).toBe('QB5')
+    expect(s.contractReference).toBe('HWOP QB5')
   })
 })

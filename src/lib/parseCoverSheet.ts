@@ -219,6 +219,22 @@ function keyPoints(grid: Grid): string[] {
   return out
 }
 
+/**
+ * The programme / deliverable code in a Contract Reference: 2-3 letters then a number, such as
+ * "QB5", "SGT3" or "SGT 4". Capital letters are preferred; "NEC4" is ignored.
+ */
+export function deliverableCode(v: Cell): string {
+  const s = text(v)
+  for (const flags of ['g', 'gi']) {
+    const re = new RegExp('(?<![A-Za-z0-9])([A-Z]{2,3})[ -]?(\\d{1,3})(?![0-9])', flags)
+    for (const m of s.matchAll(re)) {
+      const code = `${m[1].toUpperCase()}${Number(m[2])}`
+      if (!/^NEC\d/.test(code)) return code
+    }
+  }
+  return ''
+}
+
 /** Read the fields the summary needs from a Cover Sheet grid. */
 export function parseCoverSheet(grid: Grid, fileName: string, ticked?: Set<number>): Omit<Submission, 'id' | 'importedAt'> {
   const warnings: string[] = []
@@ -270,6 +286,8 @@ export function parseCoverSheet(grid: Grid, fileName: string, ticked?: Set<numbe
     nec4Reasons: nec4,
     reasonsGiven,
     keyPoints: keyPoints(grid),
+    deliverable: deliverableCode(field(grid, 'contract reference')),
+    contractReference: text(field(grid, 'contract reference')),
     submissionReference: text(field(grid, 'submission reference')),
     submissionDate: text(submissionDateCell),
     reviewedBy: text(field(grid, 'reviewed by')),

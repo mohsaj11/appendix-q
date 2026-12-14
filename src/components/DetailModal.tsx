@@ -3,6 +3,7 @@ import { longMonth, window3 } from '../lib/months'
 import { STATUS_ICON, STATUS_LABEL } from '../lib/status'
 import type { Cell } from '../lib/useIndex'
 import type { Submission } from '../lib/types'
+import { worstStatus } from '../lib/store'
 
 /** Split free text such as "a; b" or numbered lines into separate reasons. */
 function splitReasons(t: string): string[] {
@@ -12,7 +13,7 @@ function splitReasons(t: string): string[] {
 export function DetailModal({ cell, month, get, onClose }: {
   cell: Cell
   month: string
-  get: (c: string, p: string, m: string) => Submission | undefined
+  get: (c: string, p: string, m: string) => Submission[]
   onClose: () => void
 }) {
   useEffect(() => {
@@ -33,52 +34,79 @@ export function DetailModal({ cell, month, get, onClose }: {
         </header>
         <div className="modal-body">
           {window3(month).reverse().map((m) => {
-            const s = get(cell.contractor, cell.project, m)
+            const subs = get(cell.contractor, cell.project, m)
+            if (subs.length > 1) {
+              const status = worstStatus(subs)
+              return (
+                <section key={m} className={`month-card ${status}`}>
+                  <h3>
+                    <span className={`tick ${status}`} aria-hidden>{STATUS_ICON[status]}</span>
+                    {longMonth(m)}: {subs.length} programmes
+                  </h3>
+                  <div className="programmes">
+                    {subs.map((s) => (
+                      <div key={s.id} className={`programme ${s.status}`}>
+                        <h4 className="programme-head">
+                          <span className={`tick ${s.status}`} aria-hidden>{STATUS_ICON[s.status]}</span>
+                          {s.deliverable || 'No code'}: {s.status === 'accepted' && s.outcome ? s.outcome : STATUS_LABEL[s.status]}
+                        </h4>
+                        <Summary s={s} />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )
+            }
+            const s = subs[0]
             const status = s?.status ?? 'none'
-            const given = s ? splitReasons(s.reasonsGiven) : []
             return (
               <section key={m} className={`month-card ${status}`}>
                 <h3>
                   <span className={`tick ${status}`} aria-hidden>{STATUS_ICON[status]}</span>
-                  {longMonth(m)}: {status === 'accepted' && s?.outcome ? s.outcome : STATUS_LABEL[status]}
+                  {longMonth(m)}{s?.deliverable ? ` (${s.deliverable})` : ''}: {status === 'accepted' && s?.outcome ? s.outcome : STATUS_LABEL[status]}
                 </h3>
-                {!s ? (
-                  <p className="muted">No Appendix Q was uploaded for this month.</p>
-                ) : (
-                  <>
-                    {status === 'not-accepted' && (
-                      <>
-                        <h4>Reasons for non-acceptance</h4>
-                        {given.length || s.nec4Reasons.length ? (
-                          <ol className="reasons">
-                            {given.map((r, i) => <li key={`g${i}`}>{r}</li>)}
-                            {s.nec4Reasons.map((r) => <li key={r}>{r} <span className="muted small">(NEC4 clause 31.3)</span></li>)}
-                          </ol>
-                        ) : <p className="muted">No reasons were written on the Cover Sheet.</p>}
-                      </>
-                    )}
-                    {status === 'accepted' && (
-                      <p>{s.outcome === 'Accepted – No Comments' ? 'Accepted with no comments.' : 'Accepted, with comments the contractor needs to address.'}</p>
-                    )}
-                    {status === 'pending' && <p className="muted">The Cover Sheet has no acceptance outcome selected.</p>}
-                    {s.keyPoints.length > 0 && (
-                      <>
-                        <h4>Reviewer comments</h4>
-                        <ol className="reasons">{s.keyPoints.map((r, i) => <li key={i}>{r}</li>)}</ol>
-                      </>
-                    )}
-                    <p className="source muted small">
-                      From {s.fileName}
-                      {s.submissionDate && `, submitted ${s.submissionDate}`}
-                      {s.reviewedBy && `, reviewed by ${s.reviewedBy}`}
-                    </p>
-                  </>
-                )}
+                {!s ? <p className="muted">No Appendix Q was uploaded for this month.</p> : <Summary s={s} />}
               </section>
             )
           })}
         </div>
       </div>
     </div>
+  )
+}
+
+/** Reasons, comments and source line for one Appendix Q. */
+function Summary({ s }: { s: Submission }) {
+  const given = splitReasons(s.reasonsGiven)
+  return (
+    <>
+      {s.status === 'not-accepted' && (
+        <>
+          <h4>Reasons for non-acceptance</h4>
+          {given.length || s.nec4Reasons.length ? (
+            <ol className="reasons">
+              {given.map((r, i) => <li key={`g${i}`}>{r}</li>)}
+              {s.nec4Reasons.map((r) => <li key={r}>{r} <span className="muted small">(NEC4 clause 31.3)</span></li>)}
+            </ol>
+          ) : <p className="muted">No reasons were written on the Cover Sheet.</p>}
+        </>
+      )}
+      {s.status === 'accepted' && (
+        <p>{s.outcome === 'Accepted – No Comments' ? 'Accepted with no comments.' : 'Accepted, with comments the contractor needs to address.'}</p>
+      )}
+      {s.status === 'pending' && <p className="muted">The Cover Sheet has no acceptance outcome selected.</p>}
+      {s.keyPoints.length > 0 && (
+        <>
+          <h4>Reviewer comments</h4>
+          <ol className="reasons">{s.keyPoints.map((r, i) => <li key={i}>{r}</li>)}</ol>
+        </>
+      )}
+      <p className="source muted small">
+        From {s.fileName}
+        {s.contractReference && `, contract reference ${s.contractReference}`}
+        {s.submissionDate && `, submitted ${s.submissionDate}`}
+        {s.reviewedBy && `, reviewed by ${s.reviewedBy}`}
+      </p>
+    </>
   )
 }

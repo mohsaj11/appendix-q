@@ -22,6 +22,10 @@ export interface Submission {
   reasonsGiven: string
   /** Numbered key points from the Comments box. */
   keyPoints: string[]
+  /** Programme / deliverable code from the Contract Reference (row 10), e.g. "QB5" or "SGT2". Empty if none. */
+  deliverable?: string
+  /** Contract Reference text as written on the Cover Sheet. */
+  contractReference?: string
   submissionReference: string
   submissionDate: string
   reviewedBy: string

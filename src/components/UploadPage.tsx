@@ -125,7 +125,7 @@ export function UploadPage({ staged, setStaged, uploaded, uploading, onUpload, o
                   <button className="remove-x" title="Remove this file" aria-label={`Remove ${s.fileName}`} onClick={() => onRemove(s.id)}>✕</button>
                   <span aria-hidden>📄</span>
                   <span className="name">{s.fileName}</span>
-                  <span className="muted small">{[s.project, s.contractor, s.month && longMonth(s.month)].filter(Boolean).join(' · ')}</span>
+                  <span className="muted small">{[s.project, s.deliverable, s.contractor, s.month && longMonth(s.month)].filter(Boolean).join(' · ')}</span>
                 </li>
               ))}
             </ul>

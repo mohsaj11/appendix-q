@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { addMonths, window3 } from './months'
-import { distinct, merge, refreshMonths } from './store'
+import { distinct, merge, refreshMonths, worstStatus } from './store'
 import type { Submission } from './types'
 
 const sub = (p: Partial<Submission>): Submission => ({
   id: crypto.randomUUID(), fileName: 'f.xlsx', importedAt: '', contractor: 'A', project: 'P1', month: '2026-11',
   status: 'accepted', outcome: '', assuranceOutcome: '', nec4Reasons: [], reasonsGiven: '', keyPoints: [],
-  submissionReference: '', submissionDate: '', reviewedBy: '', warnings: [], ...p,
+  submissionReference: '', submissionDate: '', reviewedBy: '', warnings: [], deliverable: '', ...p,
 })
 
 describe('merge', () => {
@@ -20,6 +20,22 @@ describe('merge', () => {
   })
   it('keeps incomplete rows rather than collapsing them', () => {
     expect(merge([sub({ contractor: '' })], [sub({ contractor: '' })]).list).toHaveLength(2)
+  })
+})
+
+describe('programmes', () => {
+  it('keeps one Appendix Q per programme code in the same month', () => {
+    const { list, replaced } = merge([sub({ deliverable: 'QB5' })], [sub({ deliverable: 'QB6' }), sub({ deliverable: 'qb5', fileName: 'g.xlsx', status: 'not-accepted' })])
+    expect(replaced).toBe(1)
+    expect(list.map((s) => [s.deliverable, s.status])).toEqual([['QB6', 'accepted'], ['qb5', 'not-accepted']])
+  })
+  it('replaces an older save of the same file that had no code', () => {
+    const { list } = merge([sub({ fileName: 'a.xlsx', month: '2026-10', deliverable: undefined })], [sub({ fileName: 'a.xlsx', deliverable: 'SGT2' })])
+    expect(list.map((s) => s.deliverable)).toEqual(['SGT2'])
+  })
+  it('takes the worst status across programmes', () => {
+    expect(worstStatus([sub({}), sub({ status: 'not-accepted' }), sub({ status: 'pending' })])).toBe('not-accepted')
+    expect(worstStatus([])).toBe('none')
   })
 })
 
